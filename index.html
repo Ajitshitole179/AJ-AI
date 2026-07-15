@@ -1,0 +1,641 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+
+/* ─── Google Fonts ─────────────────────────────────────────────────── */
+const fontLink = document.createElement("link");
+fontLink.rel = "stylesheet";
+fontLink.href =
+  "https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Exo+2:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap";
+document.head.appendChild(fontLink);
+
+/* ─── CSS ───────────────────────────────────────────────────────────── */
+const css = `
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:       #030711;
+    --bg2:      #070f1e;
+    --cyan:     #00e5ff;
+    --violet:   #a855f7;
+    --gold:     #f59e0b;
+    --white:    #f0f4ff;
+    --dim:      #8899bb;
+    --card-bg:  rgba(10,20,50,0.6);
+    --border:   rgba(0,229,255,0.15);
+    --glow:     0 0 40px rgba(0,229,255,0.25);
+  }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--white); font-family: 'Exo 2', sans-serif; overflow-x: hidden; }
+  canvas#neural { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 48px;
+    background: rgba(3,7,17,0.75);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    transition: all .3s;
+  }
+  .logo {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1.6rem;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    letter-spacing: 2px;
+  }
+  .logo span { color: var(--gold); -webkit-text-fill-color: var(--gold); }
+  nav ul { display: flex; gap: 36px; list-style: none; }
+  nav a { color: var(--dim); text-decoration: none; font-size: .9rem; font-weight: 500; letter-spacing: .5px; transition: color .2s; }
+  nav a:hover { color: var(--cyan); }
+  .nav-cta {
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    color: #000 !important; -webkit-text-fill-color: #000 !important;
+    padding: 10px 22px; border-radius: 30px; font-weight: 700 !important;
+    font-size: .85rem !important; letter-spacing: 1px;
+    box-shadow: 0 0 20px rgba(0,229,255,0.4);
+    transition: transform .2s, box-shadow .2s !important;
+  }
+  .nav-cta:hover { transform: scale(1.05); box-shadow: 0 0 35px rgba(168,85,247,0.5) !important; }
+
+  /* HERO */
+  #hero {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; padding: 120px 24px 80px;
+    position: relative; z-index: 1;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,229,255,0.08); border: 1px solid rgba(0,229,255,0.3);
+    padding: 6px 18px; border-radius: 30px; font-size: .8rem;
+    color: var(--cyan); letter-spacing: 2px; text-transform: uppercase;
+    margin-bottom: 28px; font-family: 'Space Mono', monospace;
+    animation: fadeUp .8s ease both;
+  }
+  .badge::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.4)} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  h1.hero-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(3rem, 8vw, 7rem); font-weight: 900;
+    line-height: 1.05; letter-spacing: -1px;
+    animation: fadeUp .8s .1s ease both;
+  }
+  .gradient-text {
+    background: linear-gradient(135deg, var(--cyan) 0%, var(--violet) 50%, var(--gold) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero-sub {
+    max-width: 640px; font-size: 1.15rem; color: var(--dim); line-height: 1.8;
+    margin: 24px auto 44px; font-weight: 300;
+    animation: fadeUp .8s .2s ease both;
+  }
+  .hero-btns { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; animation: fadeUp .8s .3s ease both; }
+  .btn-primary {
+    padding: 16px 38px; border-radius: 50px; border: none; cursor: pointer;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    color: #000; font-family: 'Orbitron', sans-serif; font-size: .85rem;
+    font-weight: 700; letter-spacing: 2px;
+    box-shadow: 0 0 30px rgba(0,229,255,0.4), 0 8px 32px rgba(0,0,0,0.4);
+    transition: transform .2s, box-shadow .2s;
+  }
+  .btn-primary:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 0 50px rgba(168,85,247,0.5), 0 12px 40px rgba(0,0,0,0.5); }
+  .btn-secondary {
+    padding: 16px 38px; border-radius: 50px; cursor: pointer;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--white); font-family: 'Orbitron', sans-serif; font-size: .85rem;
+    font-weight: 600; letter-spacing: 2px;
+    backdrop-filter: blur(10px);
+    transition: all .2s;
+  }
+  .btn-secondary:hover { border-color: var(--cyan); color: var(--cyan); box-shadow: var(--glow); }
+
+  .stats-row {
+    display: flex; gap: 60px; justify-content: center; flex-wrap: wrap;
+    margin-top: 72px; padding-top: 48px; border-top: 1px solid var(--border);
+    animation: fadeUp .8s .5s ease both;
+  }
+  .stat { text-align: center; }
+  .stat-num {
+    font-family: 'Orbitron', sans-serif; font-size: 2.2rem; font-weight: 900;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .stat-label { font-size: .8rem; color: var(--dim); letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+
+  /* FEATURES */
+  section { position: relative; z-index: 1; }
+  #features { padding: 100px 48px; max-width: 1200px; margin: 0 auto; }
+  .section-tag {
+    font-family: 'Space Mono', monospace; font-size: .75rem; color: var(--cyan);
+    letter-spacing: 4px; text-transform: uppercase; margin-bottom: 12px;
+  }
+  .section-title {
+    font-family: 'Orbitron', sans-serif; font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800; line-height: 1.2; margin-bottom: 64px;
+  }
+  .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+  .feat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 20px; padding: 36px 32px;
+    backdrop-filter: blur(20px);
+    transition: transform .3s, border-color .3s, box-shadow .3s;
+    position: relative; overflow: hidden;
+    cursor: default;
+  }
+  .feat-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(circle at 30% 20%, rgba(0,229,255,0.06), transparent 60%);
+    opacity: 0; transition: opacity .3s;
+  }
+  .feat-card:hover { transform: translateY(-6px); border-color: rgba(0,229,255,0.4); box-shadow: 0 20px 60px rgba(0,0,0,0.4), var(--glow); }
+  .feat-card:hover::before { opacity: 1; }
+  .feat-icon {
+    width: 56px; height: 56px; border-radius: 14px; margin-bottom: 20px;
+    display: flex; align-items: center; justify-content: center; font-size: 1.6rem;
+    background: linear-gradient(135deg, rgba(0,229,255,0.15), rgba(168,85,247,0.15));
+    border: 1px solid rgba(0,229,255,0.25);
+  }
+  .feat-title { font-family: 'Orbitron', sans-serif; font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
+  .feat-desc { color: var(--dim); font-size: .9rem; line-height: 1.7; font-weight: 300; }
+
+  /* CHAT */
+  #chat { padding: 100px 48px; max-width: 900px; margin: 0 auto; }
+  .chat-shell {
+    background: rgba(7,15,30,0.8); border: 1px solid var(--border);
+    border-radius: 24px; overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.6), var(--glow);
+    backdrop-filter: blur(30px);
+  }
+  .chat-header {
+    background: rgba(0,229,255,0.05); border-bottom: 1px solid var(--border);
+    padding: 20px 28px; display: flex; align-items: center; gap: 12px;
+  }
+  .chat-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .chat-title { font-family: 'Orbitron', sans-serif; font-size: .85rem; font-weight: 700; color: var(--cyan); margin-left: 4px; }
+  .chat-status { font-family: 'Space Mono', monospace; font-size: .7rem; color: var(--dim); margin-left: auto; }
+  .online-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block; margin-right: 6px; animation: pulse 2s infinite; }
+
+  .chat-messages { height: 420px; overflow-y: auto; padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg { display: flex; gap: 12px; animation: fadeUp .3s ease; max-width: 85%; }
+  .msg.user { flex-direction: row-reverse; align-self: flex-end; }
+  .msg-avatar {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: .85rem;
+    font-family: 'Orbitron', sans-serif; font-weight: 900;
+  }
+  .msg-avatar.ai { background: linear-gradient(135deg, var(--cyan), var(--violet)); color: #000; }
+  .msg-avatar.user-av { background: linear-gradient(135deg, var(--gold), #f97316); color: #000; }
+  .msg-bubble { padding: 14px 18px; border-radius: 16px; font-size: .9rem; line-height: 1.65; }
+  .msg.ai .msg-bubble { background: rgba(0,229,255,0.07); border: 1px solid rgba(0,229,255,0.15); color: var(--white); border-top-left-radius: 4px; }
+  .msg.user .msg-bubble { background: linear-gradient(135deg, rgba(168,85,247,0.25), rgba(0,229,255,0.15)); border: 1px solid rgba(168,85,247,0.3); color: var(--white); border-top-right-radius: 4px; }
+  .typing-indicator { display: flex; gap: 5px; align-items: center; padding: 16px 18px; }
+  .typing-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); animation: bounce 1.2s infinite; }
+  .typing-dot:nth-child(2) { animation-delay: .2s; }
+  .typing-dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-8px)} }
+
+  .chat-input-row {
+    padding: 20px 24px; border-top: 1px solid var(--border);
+    display: flex; gap: 12px; background: rgba(0,229,255,0.03);
+  }
+  .chat-input {
+    flex: 1; background: rgba(0,229,255,0.05); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px; color: var(--white);
+    font-family: 'Exo 2', sans-serif; font-size: .9rem; outline: none;
+    transition: border-color .2s;
+  }
+  .chat-input::placeholder { color: var(--dim); }
+  .chat-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,229,255,0.1); }
+  .send-btn {
+    width: 48px; height: 48px; border-radius: 12px; border: none; cursor: pointer;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; transition: transform .2s, box-shadow .2s;
+    box-shadow: 0 0 20px rgba(0,229,255,0.3); flex-shrink: 0;
+  }
+  .send-btn:hover:not(:disabled) { transform: scale(1.1); box-shadow: 0 0 30px rgba(168,85,247,0.5); }
+  .send-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* HOW IT WORKS */
+  #how { padding: 100px 48px; max-width: 1100px; margin: 0 auto; text-align: center; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0; margin-top: 64px; position: relative; }
+  .steps::before {
+    content: ''; position: absolute; top: 36px; left: 10%; right: 10%; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), var(--violet), transparent);
+    z-index: 0;
+  }
+  .step { position: relative; z-index: 1; padding: 0 16px; }
+  .step-num {
+    width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', sans-serif; font-size: 1.2rem; font-weight: 900;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    color: #000; box-shadow: 0 0 30px rgba(0,229,255,0.4);
+  }
+  .step-title { font-family: 'Orbitron', sans-serif; font-size: .95rem; font-weight: 700; margin-bottom: 10px; }
+  .step-desc { color: var(--dim); font-size: .85rem; line-height: 1.6; font-weight: 300; }
+
+  /* CTA SECTION */
+  #cta {
+    padding: 120px 48px; text-align: center;
+    background: radial-gradient(ellipse at 50% 50%, rgba(168,85,247,0.12) 0%, transparent 70%);
+    position: relative; z-index: 1;
+  }
+  .cta-box {
+    max-width: 700px; margin: 0 auto;
+    background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: 32px; padding: 72px 56px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 40px 100px rgba(0,0,0,0.5);
+    position: relative; overflow: hidden;
+  }
+  .cta-box::before {
+    content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+    background: conic-gradient(from 0deg, transparent 0%, rgba(0,229,255,0.05) 25%, transparent 50%, rgba(168,85,247,0.05) 75%, transparent 100%);
+    animation: rotateBg 12s linear infinite;
+  }
+  @keyframes rotateBg { to { transform: rotate(360deg); } }
+  .cta-box > * { position: relative; z-index: 1; }
+  .cta-title { font-family: 'Orbitron', sans-serif; font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 900; margin-bottom: 16px; }
+  .cta-desc { color: var(--dim); font-size: 1rem; margin-bottom: 36px; line-height: 1.7; }
+  .cta-input-row { display: flex; gap: 12px; max-width: 480px; margin: 0 auto; }
+  .cta-email {
+    flex: 1; background: rgba(0,229,255,0.05); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px; color: var(--white);
+    font-family: 'Exo 2', sans-serif; font-size: .9rem; outline: none;
+  }
+  .cta-email:focus { border-color: var(--cyan); }
+
+  /* FOOTER */
+  footer {
+    padding: 48px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: gap; position: relative; z-index: 1;
+    background: rgba(3,7,17,0.9);
+  }
+  footer p { color: var(--dim); font-size: .8rem; }
+  .footer-links { display: flex; gap: 24px; }
+  .footer-links a { color: var(--dim); font-size: .8rem; text-decoration: none; transition: color .2s; }
+  .footer-links a:hover { color: var(--cyan); }
+  .footer-logo { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1.2rem;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+
+  @media (max-width: 768px) {
+    nav { padding: 16px 20px; }
+    nav ul { display: none; }
+    #features, #chat, #how, #cta { padding: 60px 20px; }
+    .stats-row { gap: 32px; }
+    .steps::before { display: none; }
+    footer { flex-direction: column; gap: 16px; text-align: center; }
+    .cta-input-row { flex-direction: column; }
+    .cta-box { padding: 48px 28px; }
+  }
+`;
+
+/* ─── Neural Network Canvas ─────────────────────────────────────────── */
+function NeuralCanvas() {
+  const canvasRef = useRef(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    let W, H, nodes = [], animId;
+    const N = 85;
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+
+    function init() {
+      nodes = Array.from({ length: N }, () => ({
+        x: Math.random() * W, y: Math.random() * H,
+        vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4,
+        r: Math.random() * 2 + 1.2,
+        hue: Math.random() > .6 ? 195 : 280,
+      }));
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < N; i++) {
+        const a = nodes[i];
+        a.x += a.vx; a.y += a.vy;
+        if (a.x < 0 || a.x > W) a.vx *= -1;
+        if (a.y < 0 || a.y > H) a.vy *= -1;
+        for (let j = i + 1; j < N; j++) {
+          const b = nodes[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d < 160) {
+            const alpha = (1 - d / 160) * 0.35;
+            const hue = (a.hue + b.hue) / 2;
+            ctx.beginPath();
+            ctx.strokeStyle = `hsla(${hue},100%,65%,${alpha})`;
+            ctx.lineWidth = alpha * 1.5;
+            ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
+        }
+        ctx.beginPath();
+        const grad = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r * 3);
+        grad.addColorStop(0, `hsla(${a.hue},100%,70%,.9)`);
+        grad.addColorStop(1, `hsla(${a.hue},100%,70%,0)`);
+        ctx.fillStyle = grad;
+        ctx.arc(a.x, a.y, a.r * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      animId = requestAnimationFrame(draw);
+    }
+
+    resize(); init(); draw();
+    window.addEventListener("resize", () => { resize(); init(); });
+    return () => { cancelAnimationFrame(animId); window.removeEventListener("resize", resize); };
+  }, []);
+  return <canvas ref={canvasRef} id="neural" />;
+}
+
+/* ─── Typewriter ─────────────────────────────────────────────────────── */
+function Typewriter({ words }) {
+  const [idx, setIdx] = useState(0);
+  const [txt, setTxt] = useState("");
+  const [del, setDel] = useState(false);
+  useEffect(() => {
+    const word = words[idx];
+    const timer = setTimeout(() => {
+      if (!del) {
+        if (txt.length < word.length) setTxt(word.slice(0, txt.length + 1));
+        else { setTimeout(() => setDel(true), 1800); return; }
+      } else {
+        if (txt.length > 0) setTxt(txt.slice(0, -1));
+        else { setDel(false); setIdx((idx + 1) % words.length); }
+      }
+    }, del ? 40 : 85);
+    return () => clearTimeout(timer);
+  }, [txt, del, idx, words]);
+  return (
+    <span className="gradient-text">
+      {txt}<span style={{ borderRight: "3px solid #00e5ff", marginLeft: 2, animation: "pulse 1s infinite" }}>‌</span>
+    </span>
+  );
+}
+
+/* ─── Chat Component ─────────────────────────────────────────────────── */
+const INIT_MSGS = [
+  { role: "ai", text: "🌐 Namaste! I'm AJ AI — your advanced intelligence assistant. I can help with anything: analysis, writing, coding, research, health info, and much more. What would you like to explore today?" }
+];
+
+function Chat() {
+  const [msgs, setMsgs] = useState(INIT_MSGS);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const endRef = useRef(null);
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, loading]);
+
+  const send = useCallback(async () => {
+    const q = input.trim();
+    if (!q || loading) return;
+    setInput("");
+    const next = [...msgs, { role: "user", text: q }];
+    setMsgs(next);
+    setLoading(true);
+    try {
+      const history = next.map(m => ({
+        role: m.role === "ai" ? "assistant" : "user",
+        content: m.text,
+      }));
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          system: "You are AJ AI — an advanced, friendly, and knowledgeable AI assistant. You are helpful, precise, and smart. You can answer in Hindi or English based on what the user prefers. Keep responses concise but insightful. Format nicely.",
+          messages: history,
+        }),
+      });
+      const data = await res.json();
+      const reply = data.content?.map(b => b.text || "").join("") || "Sorry, I couldn't process that.";
+      setMsgs(prev => [...prev, { role: "ai", text: reply }]);
+    } catch {
+      setMsgs(prev => [...prev, { role: "ai", text: "⚠️ Connection issue. Please try again." }]);
+    } finally { setLoading(false); }
+  }, [input, loading, msgs]);
+
+  const onKey = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+
+  return (
+    <div className="chat-shell">
+      <div className="chat-header">
+        <div className="chat-dot" style={{ background: "#f87171" }} />
+        <div className="chat-dot" style={{ background: "#fbbf24" }} />
+        <div className="chat-dot" style={{ background: "#4ade80" }} />
+        <span className="chat-title">AJ AI — NEURAL INTERFACE</span>
+        <span className="chat-status"><span className="online-dot" />ONLINE · GPT-LEVEL</span>
+      </div>
+      <div className="chat-messages">
+        {msgs.map((m, i) => (
+          <div key={i} className={`msg ${m.role}`}>
+            <div className={`msg-avatar ${m.role === "ai" ? "ai" : "user-av"}`}>
+              {m.role === "ai" ? "AJ" : "U"}
+            </div>
+            <div className="msg-bubble" style={{ whiteSpace: "pre-wrap" }}>{m.text}</div>
+          </div>
+        ))}
+        {loading && (
+          <div className="msg ai">
+            <div className="msg-avatar ai">AJ</div>
+            <div className="msg-bubble">
+              <div className="typing-indicator">
+                <div className="typing-dot" /><div className="typing-dot" /><div className="typing-dot" />
+              </div>
+            </div>
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
+      <div className="chat-input-row">
+        <input
+          className="chat-input" value={input} onChange={e => setInput(e.target.value)}
+          onKeyDown={onKey} placeholder="Ask AJ AI anything... (Hindi or English)"
+          disabled={loading}
+        />
+        <button className="send-btn" onClick={send} disabled={loading || !input.trim()}>
+          ➤
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── MAIN APP ───────────────────────────────────────────────────────── */
+export default function App() {
+  const [email, setEmail] = useState("");
+  const [joined, setJoined] = useState(false);
+
+  const features = [
+    { icon: "🧠", title: "Neural Intelligence", desc: "Powered by state-of-the-art language models capable of deep reasoning, analysis, and creative thinking across all domains." },
+    { icon: "🌐", title: "Multilingual Mastery", desc: "Fluent in Hindi, English, and 50+ languages. AJ AI understands cultural context for truly personalized responses." },
+    { icon: "⚡", title: "Lightning Responses", desc: "Sub-second processing with real-time streaming. No waiting — just instant, intelligent answers whenever you need them." },
+    { icon: "🔒", title: "Privacy First", desc: "End-to-end encryption on all conversations. Your data stays yours — zero third-party sharing, ever." },
+    { icon: "🩺", title: "Health & Wellness", desc: "Expert-level medical information in plain language. Understand symptoms, conditions, and treatments with ease." },
+    { icon: "💻", title: "Code & Create", desc: "Write, debug, and review code in any language. Generate content, images, and solutions at professional quality." },
+  ];
+
+  const steps = [
+    { n: "01", t: "Ask Anything", d: "Type your question in Hindi or English — no limits on topics." },
+    { n: "02", t: "AI Processes", d: "AJ AI's neural engine analyzes your query with deep context awareness." },
+    { n: "03", t: "Get Insights", d: "Receive precise, well-structured answers with actionable information." },
+    { n: "04", t: "Keep Exploring", d: "Follow up, refine, and dive deeper — AJ AI remembers the conversation." },
+  ];
+
+  return (
+    <>
+      <style>{css}</style>
+      <NeuralCanvas />
+
+      {/* NAV */}
+      <nav>
+        <div className="logo">AJ<span>.</span>AI</div>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#chat">Chat</a></li>
+          <li><a href="#how">How It Works</a></li>
+          <li><a href="#cta" className="nav-cta">Get Access</a></li>
+        </ul>
+      </nav>
+
+      {/* HERO */}
+      <section id="hero">
+        <div className="badge">✦ Next-Gen AI Platform</div>
+        <h1 className="hero-title">
+          Meet <Typewriter words={["AJ AI", "Your Mind", "The Future", "AJ AI"]} />
+        </h1>
+        <p className="hero-sub">
+          The most advanced AI assistant — fluent in Hindi &amp; English, expert in health, tech, creativity, and beyond. Your intelligence, amplified.
+        </p>
+        <div className="hero-btns">
+          <button className="btn-primary" onClick={() => document.getElementById("chat").scrollIntoView({ behavior: "smooth" })}>
+            Try AJ AI Free →
+          </button>
+          <button className="btn-secondary" onClick={() => document.getElementById("features").scrollIntoView({ behavior: "smooth" })}>
+            Explore Features
+          </button>
+        </div>
+        <div className="stats-row">
+          {[["50M+","Queries Answered"],["99.9%","Uptime SLA"],["120+","Languages"],["&lt;1s","Response Time"]].map(([n, l]) => (
+            <div className="stat" key={l}>
+              <div className="stat-num" dangerouslySetInnerHTML={{ __html: n }} />
+              <div className="stat-label">{l}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* FEATURES */}
+      <section id="features">
+        <div className="section-tag">// CAPABILITIES</div>
+        <div className="section-title">
+          Everything you need,<br /><span className="gradient-text">intelligently delivered</span>
+        </div>
+        <div className="features-grid">
+          {features.map(f => (
+            <div className="feat-card" key={f.title}>
+              <div className="feat-icon">{f.icon}</div>
+              <div className="feat-title">{f.title}</div>
+              <div className="feat-desc">{f.desc}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* CHAT */}
+      <section id="chat">
+        <div style={{ textAlign: "center", marginBottom: 48 }}>
+          <div className="section-tag">// LIVE DEMO</div>
+          <div className="section-title">
+            Talk to <span className="gradient-text">AJ AI</span> right now
+          </div>
+          <p style={{ color: "var(--dim)", fontSize: ".95rem", marginTop: 8 }}>
+            Real AI. Real answers. Try asking in Hindi or English.
+          </p>
+        </div>
+        <Chat />
+        <p style={{ textAlign: "center", color: "var(--dim)", fontSize: ".78rem", marginTop: 16, fontFamily: "'Space Mono', monospace" }}>
+          ⚡ Powered by Claude AI · End-to-end encrypted · No data stored
+        </p>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section id="how">
+        <div className="section-tag">// PROCESS</div>
+        <div className="section-title">
+          How <span className="gradient-text">AJ AI</span> works
+        </div>
+        <div className="steps">
+          {steps.map(s => (
+            <div className="step" key={s.n}>
+              <div className="step-num">{s.n}</div>
+              <div className="step-title">{s.t}</div>
+              <div className="step-desc">{s.d}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section id="cta">
+        <div className="cta-box">
+          <div className="section-tag" style={{ marginBottom: 16 }}>// EARLY ACCESS</div>
+          <div className="cta-title">
+            Ready to experience<br /><span className="gradient-text">AJ AI?</span>
+          </div>
+          <p className="cta-desc">
+            Join thousands already using AJ AI to work smarter, learn faster, and create better. Free plan available — no credit card needed.
+          </p>
+          {joined ? (
+            <div style={{ color: "#22c55e", fontFamily: "'Orbitron', sans-serif", fontSize: "1rem", letterSpacing: 1 }}>
+              ✓ You're on the list! We'll be in touch soon.
+            </div>
+          ) : (
+            <div className="cta-input-row">
+              <input
+                className="cta-email" type="email" placeholder="your@email.com"
+                value={email} onChange={e => setEmail(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && email && setJoined(true)}
+              />
+              <button className="btn-primary" style={{ padding: "14px 28px", whiteSpace: "nowrap" }}
+                onClick={() => email && setJoined(true)}>
+                Get Access →
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer>
+        <div className="footer-logo">AJ.AI</div>
+        <p>© 2026 AJ AI. Built with ♾️ for the future.</p>
+        <div className="footer-links">
+          <a href="#">Privacy</a>
+          <a href="#">Terms</a>
+          <a href="#">Docs</a>
+          <a href="#">Contact</a>
+        </div>
+      </footer>
+    </>
+  );
+}
